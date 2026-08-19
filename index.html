@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTF50 — Web Foundations Try-It Code Check</title>
+<style>
+  :root{
+    --maroon:#6E1423; --maroon-dark:#530d18; --gold:#C6A15B; --gold-soft:#E7D3A6;
+    --cream:#FBF6EC; --ink:#222; --ok:#1f7a3d; --ok-bg:#e7f4ec; --bad:#b3261e; --bad-bg:#fbeae9;
+    --line:#e3d7bd; --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color:var(--ink); background:#f4efe4; line-height:1.5;
+  }
+  .wrap{max-width:820px; margin:0 auto; padding:0 14px 60px;}
+
+  /* ---- Masthead ---- */
+  header.mast{
+    background:var(--maroon); color:#fff; border-bottom:4px solid var(--gold);
+  }
+  .mast-inner{max-width:820px; margin:0 auto; padding:14px 16px;}
+  .mast .inst{font-size:1rem; font-weight:800; letter-spacing:.3px;}
+  .mast .fac{font-size:.72rem; color:var(--gold-soft); margin-top:1px;}
+  .mast .ttl{font-size:1.25rem; font-weight:800; margin-top:8px;}
+  .mast .sub{font-size:.8rem; color:#EBD9AE; margin-top:2px;}
+
+  /* ---- Status bar (progress + running total) ---- */
+  .status{
+    position:sticky; top:0; z-index:5; background:var(--cream);
+    border-bottom:1px solid var(--line); padding:8px 0;
+  }
+  .status-inner{max-width:820px; margin:0 auto; padding:0 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .status .where{font-size:.82rem; font-weight:700; color:var(--maroon);}
+  .status .total{font-size:.82rem; font-weight:700; color:var(--maroon);}
+  .status .total span{background:var(--maroon); color:#fff; border-radius:20px; padding:2px 10px; margin-left:4px;}
+  .bar{height:6px; background:var(--gold-soft); border-radius:20px; overflow:hidden; margin-top:8px;}
+  .bar > i{display:block; height:100%; width:0; background:var(--gold); transition:width .35s ease;}
+  @media (prefers-reduced-motion: reduce){ .bar > i{transition:none} }
+
+  /* ---- Cards ---- */
+  .card{
+    background:#fff; border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 1px 2px rgba(0,0,0,.05); margin-top:16px; overflow:hidden;
+  }
+  .intro{padding:16px 18px;}
+  .intro h2{margin:.1rem 0 .5rem; color:var(--maroon); font-size:1.05rem;}
+  .intro p{margin:.4rem 0; font-size:.92rem;}
+  .note{
+    background:var(--cream); border-left:4px solid var(--gold); border-radius:6px;
+    padding:10px 12px; font-size:.86rem; margin:.6rem 0;
+  }
+  .note b{color:var(--maroon);}
+
+  /* block header with TRY IT tab */
+  .blk-head{display:flex; align-items:center; gap:10px; background:var(--maroon);
+    color:#fff; padding:10px 14px;}
+  .blk-head .tag{background:var(--gold); color:#3a2a06; font-weight:800; font-size:.66rem;
+    letter-spacing:.6px; padding:3px 8px; border-radius:4px; text-transform:uppercase;}
+  .blk-head .h{font-weight:800; font-size:.98rem;}
+  .blk-head .c{margin-left:auto; font-size:.72rem; color:var(--gold-soft);}
+  .blk-body{padding:14px 16px;}
+  .prompt{font-size:.9rem; margin:0 0 10px; color:#444;}
+
+  /* code editor look */
+  pre.code{
+    font-family:var(--mono); font-size:.86rem; line-height:1.7;
+    background:#20130f; color:#f4ede0; border-radius:8px; padding:14px 14px;
+    margin:0; overflow-x:auto; white-space:pre; tab-size:2;
+  }
+  pre.code .mirror{color:#f2c86b;}
+  /* dropdown token */
+  select.slot{
+    font-family:var(--mono); font-size:.82rem; color:#20130f; background:#f6d98b;
+    border:1px solid #b9922f; border-radius:5px; padding:1px 4px; margin:0 1px;
+    min-height:1.5em; cursor:pointer; vertical-align:baseline;
+  }
+  select.slot:focus{outline:3px solid #7fb3ff; outline-offset:1px;}
+  select.slot.ok{background:var(--ok-bg); border-color:var(--ok); color:var(--ok);}
+  select.slot.bad{background:var(--bad-bg); border-color:var(--bad); color:var(--bad);}
+  select.slot:disabled{opacity:1;}
+  .fix{font-family:var(--mono); font-size:.72rem; color:#8a1f19; margin-left:4px;}
+
+  .actions{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px;}
+  button{
+    font:inherit; font-weight:700; border:none; border-radius:8px; cursor:pointer;
+    padding:9px 18px; transition:transform .05s ease, background .15s ease;
+  }
+  button:active{transform:translateY(1px);}
+  button:focus-visible{outline:3px solid #7fb3ff; outline-offset:2px;}
+  .btn-run{background:var(--gold); color:#3a2a06;}
+  .btn-run:hover{background:#d4b26e;}
+  .btn-next{background:var(--maroon); color:#fff; margin-left:auto;}
+  .btn-next:hover{background:var(--maroon-dark);}
+  .btn-back{background:#efe7d5; color:#5a4a2a;}
+  .btn-back:hover{background:#e6dcc4;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+
+  .blk-score{font-weight:800; font-size:.95rem; color:var(--maroon);}
+  .blk-score.hidden{display:none;}
+
+  /* preview / output */
+  .preview{margin-top:14px; display:none;}
+  .preview.show{display:block;}
+  .preview .plabel{font-size:.72rem; font-weight:800; letter-spacing:.5px; text-transform:uppercase;
+    color:var(--maroon); margin-bottom:6px;}
+  .preview iframe{width:100%; min-height:120px; border:1px solid var(--line); border-radius:8px; background:#fff;}
+  .preview .cap{font-size:.72rem; color:#777; margin-top:5px;}
+
+  .toast{font-size:.82rem; margin-top:10px; padding:8px 12px; border-radius:8px; display:none;}
+  .toast.show{display:block;}
+  .toast.err{background:var(--bad-bg); color:var(--bad); border:1px solid #eab6b3;}
+
+  /* results */
+  .results{display:none;}
+  .results.show{display:block;}
+  .results .big{
+    text-align:center; background:#fff; border:1px solid var(--line); border-radius:12px;
+    padding:26px 18px; margin-top:16px;
+  }
+  .results .score-num{font-size:2.6rem; font-weight:800; color:var(--maroon); line-height:1;}
+  .results .score-sub{font-size:1rem; color:#555; margin-top:6px;}
+  .results .pct{display:inline-block; margin-top:12px; background:var(--gold); color:#3a2a06;
+    font-weight:800; border-radius:24px; padding:6px 18px; font-size:1.1rem;}
+  .results .msg{margin-top:14px; font-size:.95rem; color:var(--maroon); font-weight:700;}
+  table.brk{width:100%; border-collapse:collapse; margin-top:16px; font-size:.84rem;}
+  table.brk th{background:var(--maroon); color:#fff; text-align:left; padding:6px 8px;}
+  table.brk td{border:1px solid var(--line); padding:5px 8px;}
+  table.brk tr:nth-child(even) td{background:var(--cream);}
+  table.brk td.r{text-align:right; font-variant-numeric:tabular-nums;}
+
+  footer.foot{max-width:820px; margin:20px auto 0; padding:0 16px; font-size:.72rem; color:#8a7d63; text-align:center;}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-inner">
+    <div class="inst">ANGELES UNIVERSITY FOUNDATION</div>
+    <div class="fac">College of Computer Studies</div>
+    <div class="ttl">Web Foundations — Try-It Code Check</div>
+    <div class="sub">PTF50 · Web-Based AI Development</div>
+  </div>
+</header>
+
+<div class="status" id="statusBar">
+  <div class="status-inner">
+    <div class="where" id="whereLabel">Code Block 1 of 8</div>
+    <div class="total">Total so far: <span id="totalPill">0/30</span></div>
+  </div>
+  <div class="status-inner"><div class="bar" style="flex:1"><i id="progressFill"></i></div></div>
+</div>
+
+<div class="wrap">
+
+  <!-- INTRO -->
+  <section class="card intro" id="introCard">
+    <h2>Before you begin</h2>
+    <p><b>Instructions:</b> Complete each code block by selecting the appropriate code from the
+       dropdown lists. Click <b>Run</b> to test your answers and receive your score for that
+       block. Click <b>Next</b> to proceed to the next code block. After completing all 8 code
+       blocks, click <b>Finish</b> to view your total score.</p>
+    <div class="note">
+      <b>Important:</b> After the final score is displayed, take a <b>screenshot of your score</b>
+      and submit the screenshot through the <b>Canvas submission link provided by your Professor</b>.
+    </div>
+    <p style="font-size:.86rem;color:#555">This check covers the six Try-It exercises from the Web
+       Foundations handout — HTML, HTML5 forms, CSS, JavaScript <code>map()</code>, DOM events,
+       and <code>fetch()</code>. There are <b>8 code blocks</b> worth <b>30 points</b> total.</p>
+    <div class="actions">
+      <button class="btn-run" id="startBtn">Start the check</button>
+    </div>
+  </section>
+
+  <!-- BLOCKS get injected here -->
+  <div id="blocks"></div>
+
+  <!-- RESULTS -->
+  <section class="results" id="resultsCard">
+    <div class="big">
+      <div class="score-num" id="finalScore">0/30</div>
+      <div class="score-sub">Total Score</div>
+      <div class="pct" id="finalPct">0%</div>
+      <div class="msg" id="finalMsg"></div>
+    </div>
+    <table class="brk" id="brkTable">
+      <thead><tr><th>Code Block</th><th>Topic</th><th class="r">Score</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="note" style="margin-top:16px">
+      <b>Submit your work:</b> take a <b>screenshot of this results screen</b> and upload it through
+      the <b>Canvas submission link</b> provided by your Professor.
+    </div>
+  </section>
+
+  <footer class="foot">
+    PTF50 — Web-Based AI Development · Angeles University Foundation, College of Computer Studies.
+    Runs entirely in your browser; nothing is uploaded.
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   PTF50 Try-It Code Check
+   All 8 code blocks are built from the six handout exercises.
+   Token syntax inside each template:
+     «b1»   -> an interactive dropdown (a "slot") for blank b1
+     «=b1»  -> a live "mirror" that echoes the current value of b1
+              (used so a closing tag </...> updates with the choice)
+   ============================================================ */
+
+const BLOCKS = [
+  {
+    n:1, title:"Profile Card", concept:"HTML only", run:"html",
+    prompt:"Finish the profile page: a name heading, a working link, and a list item.",
+    template:
+`<«b1»>Juan Dela Cruz</«=b1»>
+<p>I build small web apps for class.</p>
+<«b2» «b3»="https://auf.edu.ph">My School</«=b2»>
+<ul>
+  <«b4»>JavaScript</«=b4»>
+  <li>Photography</li>
+  <li>Travel</li>
+</ul>`,
+    blanks:[
+      {id:"b1", correct:"h1", wrong:"p"},
+      {id:"b2", correct:"a",  wrong:"link"},
+      {id:"b3", correct:"href", wrong:"src"},
+      {id:"b4", correct:"li", wrong:"p"}
+    ]
+  },
+  {
+    n:2, title:"Model-Control Form", concept:"HTML5 Forms", run:"html",
+    prompt:"Complete the form so the email is required and the slider goes from 0 to 1.",
+    template:
+`<form>
+  <label>Email:
+    <input type="«b1»" «b2»>
+  </label>
+  <label>Confidence:
+    <input type="«b3»" min="0" max="1" step="0.1">
+  </label>
+  <button type="«b4»">Submit</button>
+</form>`,
+    blanks:[
+      {id:"b1", correct:"email", wrong:"text"},
+      {id:"b2", correct:"required", wrong:"checked"},
+      {id:"b3", correct:"range", wrong:"slider"},
+      {id:"b4", correct:"submit", wrong:"button"}
+    ]
+  },
+  {
+    n:3, title:"Two Styled Cards", concept:"CSS", run:"html",
+    prompt:"Fill in the CSS: define a color variable, round the corners, use the variable, and lay the cards in a row.",
+    template:
+`<style>
+  :root {
+    «b1»: #6E1423;
+  }
+  .card {
+    padding: 16px;
+    border: 1px solid #ccc;
+    «b2»: 12px;
+  }
+  .card h3 { color: «b3»(--brand); }
+  .row { display: «b4»; gap: 16px; }
+</style>
+<div class="row">
+  <div class="card"><h3>Card A</h3><p>Hello</p></div>
+  <div class="card"><h3>Card B</h3><p>World</p></div>
+</div>`,
+    blanks:[
+      {id:"b1", correct:"--brand", wrong:"brand"},
+      {id:"b2", correct:"border-radius", wrong:"border-round"},
+      {id:"b3", correct:"var", wrong:"use"},
+      {id:"b4", correct:"flex", wrong:"block"}
+    ]
+  },
+  {
+    n:4, title:"Scores to Percentages", concept:"JavaScript · map()", run:"console",
+    prompt:"Turn each score into a percentage string like \"92%\", then print the new array.",
+    template:
+`const scores = [0.92, 0.65, 0.4];
+const percents = scores.«b1»(function(s) {
+  return Math.round(s * «b2») + "«b3»";
+});
+«b4»(percents);`,
+    blanks:[
+      {id:"b1", correct:"map", wrong:"forEach"},
+      {id:"b2", correct:"100", wrong:"10"},
+      {id:"b3", correct:"%", wrong:"pct"},
+      {id:"b4", correct:"console.log", wrong:"console.print"}
+    ]
+  },
+  {
+    n:5, title:"Click Counter", concept:"DOM & Events", run:"dom-button",
+    prompt:"Wire up the button so the paragraph shows how many times it was clicked. Try clicking it in the preview!",
+    template:
+`let count = 0;
+const btn = document.«b1»("myBtn");
+const out = document.getElementById("out");
+btn.«b2»("click", function() {
+  count = count + «b3»;
+  out.«b4» = "Clicked " + count + " times";
+});`,
+    blanks:[
+      {id:"b1", correct:"getElementById", wrong:"getElementByName"},
+      {id:"b2", correct:"addEventListener", wrong:"onEvent"},
+      {id:"b3", correct:"1", wrong:"count"},
+      {id:"b4", correct:"textContent", wrong:"value"}
+    ]
+  },
+  {
+    n:6, title:"Fetch and Display", concept:"async / fetch", run:"fetch",
+    prompt:"Load data.json and show its \"model\" field on the page.",
+    template:
+`async function load() {
+  const res = await «b1»("data.json");
+  const data = await res.«b2»();
+  const out = document.getElementById("out");
+  out.textContent = data.«b3»;
+}
+«b4»();`,
+    blanks:[
+      {id:"b1", correct:"fetch", wrong:"get"},
+      {id:"b2", correct:"json", wrong:"parse"},
+      {id:"b3", correct:"model", wrong:"title"},
+      {id:"b4", correct:"load", wrong:"run"}
+    ]
+  },
+  {
+    n:7, title:"Form Recap", concept:"HTML5 Forms review", run:"html",
+    prompt:"A quick recap of the form input types from Exercise 2.",
+    template:
+`<form>
+  <label>Email:
+    <input type="«b1»" required>
+  </label>
+  <label>Score (0–1):
+    <input type="«b2»" min="0" max="1" step="0.1">
+  </label>
+  <button type="«b3»">Save</button>
+</form>`,
+    blanks:[
+      {id:"b1", correct:"email", wrong:"mail"},
+      {id:"b2", correct:"range", wrong:"number"},
+      {id:"b3", correct:"submit", wrong:"submitForm"}
+    ]
+  },
+  {
+    n:8, title:"Map + DOM Recap", concept:"JavaScript review", run:"dom-out",
+    prompt:"Double every number with map(), then show the result joined by commas.",
+    template:
+`const nums = [10, 20, 30];
+const doubled = nums.«b1»(n => n * 2);
+const out = document.getElementById("out");
+out.«b2» = doubled.«b3»(", ");`,
+    blanks:[
+      {id:"b1", correct:"map", wrong:"filter"},
+      {id:"b2", correct:"textContent", wrong:"value"},
+      {id:"b3", correct:"join", wrong:"concat"}
+    ]
+  }
+];
+
+const TOTAL_POINTS = BLOCKS.reduce((s,b)=>s+b.blanks.length,0); // = 30
+let current = 0;                 // index of visible block
+let runningTotal = 0;            // accumulated points
+const scored = new Array(BLOCKS.length).fill(null); // per-block score once run
+
+/* ---------- helpers ---------- */
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* Build one block's DOM card */
+function buildBlock(block, idx){
+  const card = document.createElement("section");
+  card.className = "card block hidden";
+  card.dataset.idx = idx;
+
+  const head = document.createElement("div");
+  head.className = "blk-head";
+  head.innerHTML =
+    `<span class="tag">Try&nbsp;It</span>` +
+    `<span class="h">${esc(block.title)}</span>` +
+    `<span class="c">${esc(block.concept)} · ${block.blanks.length} pts</span>`;
+  card.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "blk-body";
+
+  const p = document.createElement("p");
+  p.className = "prompt";
+  p.textContent = block.prompt;
+  body.appendChild(p);
+
+  // Code area: parse template into text + slots + mirrors
+  const pre = document.createElement("pre");
+  pre.className = "code";
+  const parts = block.template.split(/(«=?[a-zA-Z0-9]+»)/g);
+  let slotCount = 0;
+  parts.forEach(part=>{
+    const mSlot = part.match(/^«([a-zA-Z0-9]+)»$/);
+    const mMir  = part.match(/^«=([a-zA-Z0-9]+)»$/);
+    if (mSlot){
+      const b = block.blanks.find(x=>x.id===mSlot[1]);
+      slotCount++;
+      pre.appendChild(makeSlot(block, b, slotCount));
+    } else if (mMir){
+      const span = document.createElement("span");
+      span.className = "mirror";
+      span.dataset.mirror = mMir[1];
+      span.textContent = "?";
+      pre.appendChild(span);
+    } else if (part.length){
+      pre.appendChild(document.createTextNode(part));
+    }
+  });
+  body.appendChild(pre);
+
+  // preview panel
+  const prev = document.createElement("div");
+  prev.className = "preview";
+  prev.innerHTML = `<div class="plabel"></div>`;
+  body.appendChild(prev);
+
+  // toast (validation)
+  const toast = document.createElement("div");
+  toast.className = "toast err";
+  toast.textContent = "Please choose an answer for every dropdown before running.";
+  body.appendChild(toast);
+
+  // actions
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const runBtn = document.createElement("button");
+  runBtn.className = "btn-run"; runBtn.textContent = "Run";
+  const score = document.createElement("span");
+  score.className = "blk-score hidden";
+  const backBtn = document.createElement("button");
+  backBtn.className = "btn-back"; backBtn.textContent = "Back";
+  const nextBtn = document.createElement("button");
+  nextBtn.className = "btn-next";
+  nextBtn.textContent = (idx === BLOCKS.length-1) ? "Finish" : "Next";
+  nextBtn.disabled = true;
+
+  actions.appendChild(runBtn);
+  actions.appendChild(score);
+  actions.appendChild(backBtn);
+  actions.appendChild(nextBtn);
+  body.appendChild(actions);
+
+  card.appendChild(body);
+
+  // wire events
+  runBtn.addEventListener("click", ()=>runBlock(idx, card, block, runBtn, score, nextBtn, prev, toast));
+  nextBtn.addEventListener("click", ()=>{
+    if (idx === BLOCKS.length-1){ showResults(); }
+    else { goTo(idx+1); }
+  });
+  backBtn.addEventListener("click", ()=>{ if(idx>0) goTo(idx-1); });
+  if (idx === 0) backBtn.disabled = true;
+
+  return card;
+}
+
+/* Make one dropdown slot */
+function makeSlot(block, blank, num){
+  const sel = document.createElement("select");
+  sel.className = "slot";
+  sel.dataset.blank = blank.id;
+  sel.dataset.correct = blank.correct;
+  sel.setAttribute("aria-label", `Blank ${num} in ${block.title}`);
+
+  const ph = document.createElement("option");
+  ph.value = ""; ph.textContent = "▾ pick"; ph.disabled = true; ph.selected = true; ph.hidden = true;
+  sel.appendChild(ph);
+
+  shuffle([blank.correct, blank.wrong]).forEach(v=>{
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v; sel.appendChild(o);
+  });
+
+  sel.addEventListener("change", ()=>{
+    // keep any mirror(s) for this blank in sync
+    const card = sel.closest(".block");
+    card.querySelectorAll(`.mirror[data-mirror="${blank.id}"]`).forEach(m=>{
+      m.textContent = sel.value || "?";
+    });
+  });
+  return sel;
+}
+
+/* Run + score one block */
+function runBlock(idx, card, block, runBtn, scoreEl, nextBtn, prev, toast){
+  if (scored[idx] !== null) return; // already scored, ignore
+  const slots = [...card.querySelectorAll("select.slot")];
+
+  // validate all chosen
+  const missing = slots.some(s=>s.value === "");
+  if (missing){ toast.classList.add("show"); return; }
+  toast.classList.remove("show");
+
+  // grade
+  let got = 0;
+  slots.forEach(s=>{
+    const right = s.value === s.dataset.correct;
+    s.classList.add(right ? "ok" : "bad");
+    s.disabled = true;
+    if (right){ got++; }
+    else {
+      // reveal correct answer AFTER submit (allowed)
+      const fix = document.createElement("span");
+      fix.className = "fix";
+      fix.textContent = "→ " + s.dataset.correct;
+      s.insertAdjacentElement("afterend", fix);
+    }
+  });
+
+  scored[idx] = got;
+  runningTotal += got;
+  updateStatus();
+
+  scoreEl.classList.remove("hidden");
+  scoreEl.textContent = `Score: ${got}/${block.blanks.length}`;
+  runBtn.disabled = true;
+  nextBtn.disabled = false;
+
+  // live preview / execution of the student's completed code
+  renderPreview(block, slots, prev);
+}
+
+/* Build the finished code string from the student's selections */
+function assemble(block, slots){
+  const map = {};
+  slots.forEach(s=> map[s.dataset.blank] = s.value);
+  return block.template.replace(/«=?([a-zA-Z0-9]+)»/g, (_, id)=> map[id] ?? "");
+}
+
+/* Preview panel per run-type (sandboxed iframe) */
+function renderPreview(block, slots, prev){
+  const code = assemble(block, slots);
+  let doc = "", label = "Preview", cap = "";
+
+  if (block.run === "html"){
+    label = "Rendered output";
+    doc = `<!doctype html><html><head><meta charset=utf-8>
+      <style>body{font-family:system-ui;margin:10px;font-size:14px}</style></head>
+      <body>${code}</body></html>`;
+  }
+  else if (block.run === "console"){
+    label = "Console output";
+    doc = consoleDoc(code);
+  }
+  else if (block.run === "dom-button"){
+    label = "Interactive preview";
+    cap = "Click the button to see your code run.";
+    doc = domDoc(`<button id="myBtn">Click me</button>
+      <p id="out">Clicked 0 times</p>`, code);
+  }
+  else if (block.run === "dom-out"){
+    label = "Rendered output";
+    doc = domDoc(`<p id="out"></p>`, code);
+  }
+  else if (block.run === "fetch"){
+    label = "Rendered output";
+    cap = "The data.json file is simulated here so the preview can run in the browser.";
+    doc = `<!doctype html><html><head><meta charset=utf-8>
+      <style>body{font-family:system-ui;margin:10px;font-size:15px}</style></head>
+      <body><p id="out">…</p>
+      <script>
+        window.fetch = async () => ({ json: async () => ({ model:"AUF-Net", version:"1.0" }) });
+        (async()=>{ try{ ${code} }catch(e){ document.getElementById('out').textContent='Error: '+e.message; } })();
+      <\/script></body></html>`;
+  }
+
+  prev.querySelector(".plabel").textContent = label;
+  let frame = prev.querySelector("iframe");
+  if (!frame){
+    frame = document.createElement("iframe");
+    frame.setAttribute("sandbox","allow-scripts");
+    frame.setAttribute("title", label);
+    prev.appendChild(frame);
+    const c = document.createElement("div"); c.className="cap"; prev.appendChild(c);
+  }
+  frame.srcdoc = doc;
+  prev.querySelector(".cap").textContent = cap;
+  prev.classList.add("show");
+}
+
+function consoleDoc(code){
+  return `<!doctype html><html><head><meta charset=utf-8>
+    <style>body{margin:0}pre{font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:13px;background:#20130f;color:#f4ede0;margin:0;padding:12px;white-space:pre-wrap}</style>
+    </head><body><pre id="log"></pre>
+    <script>
+      (function(){
+        var logEl=document.getElementById('log');
+        var console={log:function(){
+          var a=[].slice.call(arguments).map(function(x){
+            return (x&&typeof x==='object')?JSON.stringify(x):String(x); });
+          logEl.textContent+=a.join(' ')+'\\n';
+        }};
+        try{ ${code} }catch(e){ logEl.textContent+='Error: '+e.message; }
+      })();
+    <\/script></body></html>`;
+}
+
+function domDoc(htmlBits, code){
+  return `<!doctype html><html><head><meta charset=utf-8>
+    <style>body{font-family:system-ui;margin:10px;font-size:15px}
+    button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #b9922f;
+    background:#f6d98b;cursor:pointer}</style></head>
+    <body>${htmlBits}
+    <script> try{ ${code} }catch(e){
+      var p=document.createElement('p'); p.style.color='#b3261e';
+      p.textContent='Error: '+e.message; document.body.appendChild(p);} <\/script>
+    </body></html>`;
+}
+
+/* ---------- navigation & status ---------- */
+function goTo(idx){
+  document.querySelectorAll(".block").forEach(el=>el.classList.add("hidden"));
+  const card = document.querySelector(`.block[data-idx="${idx}"]`);
+  card.classList.remove("hidden");
+  current = idx;
+  updateStatus();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function updateStatus(){
+  document.getElementById("whereLabel").textContent = `Code Block ${current+1} of ${BLOCKS.length}`;
+  document.getElementById("totalPill").textContent = `${runningTotal}/${TOTAL_POINTS}`;
+  const done = scored.filter(s=>s!==null).length;
+  document.getElementById("progressFill").style.width = (done/BLOCKS.length*100)+"%";
+}
+
+/* ---------- results ---------- */
+function showResults(){
+  document.querySelectorAll(".block").forEach(el=>el.classList.add("hidden"));
+  document.getElementById("statusBar").classList.add("hidden");
+  const pct = Math.round(runningTotal/TOTAL_POINTS*100);
+  document.getElementById("finalScore").textContent = `${runningTotal}/${TOTAL_POINTS}`;
+  document.getElementById("finalPct").textContent = `${pct}%`;
+
+  let msg;
+  if (pct>=90) msg = "Outstanding! You clearly know your web foundations. 🎉";
+  else if (pct>=75) msg = "Great work — a strong grasp of the material. 👏";
+  else if (pct>=60) msg = "Good effort! Review the handout on the items you missed.";
+  else msg = "Keep going — revisit the Try-It handout and give it another run. You've got this!";
+  document.getElementById("finalMsg").textContent = msg;
+
+  const tb = document.querySelector("#brkTable tbody");
+  tb.innerHTML = "";
+  BLOCKS.forEach((b,i)=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>Block ${b.n}: ${esc(b.title)}</td><td>${esc(b.concept)}</td>`+
+      `<td class="r">${scored[i]??0}/${b.blanks.length}</td>`;
+    tb.appendChild(tr);
+  });
+
+  document.getElementById("resultsCard").classList.add("show");
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+/* ---------- init ---------- */
+(function init(){
+  const host = document.getElementById("blocks");
+  BLOCKS.forEach((b,i)=> host.appendChild(buildBlock(b,i)));
+  document.getElementById("startBtn").addEventListener("click", ()=>{
+    document.getElementById("introCard").classList.add("hidden");
+    goTo(0);
+  });
+  updateStatus();
+})();
+</script>
+</body>
+</html>
